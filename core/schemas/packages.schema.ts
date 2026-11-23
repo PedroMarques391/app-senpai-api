@@ -52,7 +52,7 @@ export const stickerPackSchema = z.object({
   icon_file_key: z.string().optional(),
   cover_url: z.url().optional(),
   cover_file_key: z.string().optional(),
-  is_public: z.boolean().default(true),
+  is_public: z.boolean().default(false),
   reports_count: z.number().default(0),
   moderation_status: packModerationStatusEnum.default("approved"),
   downloads_count: z.number().default(0),
