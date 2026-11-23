@@ -61,7 +61,7 @@ export class PackService {
     const user = await this.userRepository.find({ _id: userObjectId });
     const isRestricted = UserHelper.isRestricted(user);
 
-    if (packData.is_public !== false && isRestricted) {
+    if (packData.is_public === true && isRestricted) {
       throw new MaxStrikesReachedError();
     }
 
@@ -112,8 +112,7 @@ export class PackService {
       stickers.map((sticker) =>
         this.stickerRepository.create({
           ...sticker,
-          author:
-            isVipMaster && sticker.author ? sticker.author : publisher,
+          author: isVipMaster && sticker.author ? sticker.author : publisher,
           pack_id: pack._id,
           user_id: userObjectId,
         }),
@@ -276,8 +275,10 @@ export class PackService {
       updateData,
     );
     if (!pack) {
-      throw new Error(
+      throw new AppError(
         "Não foi possível atualizar o pacote de figurinhas. Tente novamente em instantes.",
+        500,
+        "PACK_UPDATE_FAILED",
       );
     }
 
@@ -302,7 +303,8 @@ export class PackService {
       "pacote",
     );
 
-    const packStickers = await this.stickerRepository.findByPackId(packObjectId);
+    const packStickers =
+      await this.stickerRepository.findByPackId(packObjectId);
 
     const result = await this.packRepository.delete(packObjectId, userObjectId);
     if (!result) {
