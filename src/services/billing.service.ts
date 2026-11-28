@@ -1,4 +1,4 @@
-import type { UserRepository } from "@/models";
+import type { User, UserRepository } from "@/models";
 import type { VipPlan, VipType } from "@/schemas";
 import type {
   IBillingService,
@@ -13,15 +13,20 @@ export class BillingService implements IBillingService {
 
   constructor(private readonly userRepository: UserRepository) {}
 
-  private resolveExpiration(event: IRevenueCatEvent): Date {
+  private resolveExpirationMs(event: IRevenueCatEvent): number {
     const defaultExpirationMs = Date.now() + BillingService.THIRTY_DAYS_MS;
     const eventExpirationMs = event.expiration_at_ms ?? defaultExpirationMs;
-    const latestExpirationMs = Math.max(
+
+    return Math.max(
       eventExpirationMs,
       event.grace_period_expiration_at_ms ?? 0,
     );
+  }
 
-    return new Date(latestExpirationMs);
+  private getUserExpirationMs(user: User): number {
+    return user.subscription?.end
+      ? new Date(user.subscription.end).getTime()
+      : 0;
   }
 
   private async downgradeToFree(userObjectId: ObjectId): Promise<void> {
@@ -44,7 +49,6 @@ export class BillingService implements IBillingService {
     event: IRevenueCatEvent,
     plan: VipPlan,
     type: VipType,
-    startDate: Date,
   ): Promise<void> {
     const gracePeriodExpirationMs = event.grace_period_expiration_at_ms;
     if (!gracePeriodExpirationMs || gracePeriodExpirationMs <= Date.now()) {
@@ -52,28 +56,23 @@ export class BillingService implements IBillingService {
     }
 
     const currentUser = await this.userRepository.find({ _id: userObjectId });
-    if (!currentUser) {
-      return;
-    }
-
-    const userExpirationMs = currentUser.subscription?.end
-      ? new Date(currentUser.subscription.end).getTime()
-      : 0;
-
+    const userExpirationMs = this.getUserExpirationMs(currentUser);
     if (gracePeriodExpirationMs <= userExpirationMs) {
       return;
     }
 
     const currentSubscription = currentUser.subscription;
     const subscriptionType =
-      currentSubscription.type !== "FREE" ? currentSubscription.type : type;
+      currentSubscription?.type && currentSubscription.type !== "FREE"
+        ? currentSubscription.type
+        : type;
 
     await this.userRepository.update(
       { _id: userObjectId },
       {
         premium: true,
         subscription: {
-          start: currentSubscription?.start ?? startDate,
+          start: currentSubscription?.start ?? new Date(event.purchased_at_ms),
           end: new Date(gracePeriodExpirationMs),
           plan: currentSubscription?.plan ?? plan,
           type: subscriptionType,
@@ -96,16 +95,10 @@ export class BillingService implements IBillingService {
       "ID de usuário inválido",
     );
 
-    if (!userObjectId) {
-      console.error(`[Billing] Invalid user ID received in webhook: ${userId}`);
-      return;
-    }
-
-    const expirationDate = this.resolveExpiration(event);
+    const expirationMs = this.resolveExpirationMs(event);
     const isMasterPlan = event.product_id === "vip_mestre:basic-vip-mestre";
     const plan: VipPlan = isMasterPlan ? "VIP_MESTRE" : "VIP_PRO";
     const type: VipType = isMasterPlan ? "MESTRE" : "PRO";
-    const startDate = new Date(event.purchased_at_ms);
 
     switch (event.type) {
       case "INITIAL_PURCHASE":
@@ -118,8 +111,8 @@ export class BillingService implements IBillingService {
           {
             premium: true,
             subscription: {
-              start: startDate,
-              end: expirationDate,
+              start: new Date(event.purchased_at_ms),
+              end: new Date(expirationMs),
               plan,
               type,
             },
@@ -128,7 +121,7 @@ export class BillingService implements IBillingService {
         break;
 
       case "BILLING_ISSUE":
-        await this.applyGracePeriod(userObjectId, event, plan, type, startDate);
+        await this.applyGracePeriod(userObjectId, event, plan, type);
         break;
 
       case "CANCELLATION": {
@@ -141,26 +134,15 @@ export class BillingService implements IBillingService {
           event.grace_period_expiration_at_ms &&
           event.grace_period_expiration_at_ms > Date.now()
         ) {
-          await this.applyGracePeriod(
-            userObjectId,
-            event,
-            plan,
-            type,
-            startDate,
-          );
+          await this.applyGracePeriod(userObjectId, event, plan, type);
           break;
         }
 
         const currentUser = await this.userRepository.find({
           _id: userObjectId,
         });
-        const userExpirationMs = currentUser?.subscription?.end
-          ? new Date(currentUser.subscription.end).getTime()
-          : 0;
-        const latestExpirationMs = Math.max(
-          expirationDate.getTime(),
-          userExpirationMs,
-        );
+        const userExpirationMs = this.getUserExpirationMs(currentUser);
+        const latestExpirationMs = Math.max(expirationMs, userExpirationMs);
 
         if (latestExpirationMs <= Date.now()) {
           await this.downgradeToFree(userObjectId);
@@ -174,13 +156,7 @@ export class BillingService implements IBillingService {
           event.grace_period_expiration_at_ms &&
           event.grace_period_expiration_at_ms > Date.now()
         ) {
-          await this.applyGracePeriod(
-            userObjectId,
-            event,
-            plan,
-            type,
-            startDate,
-          );
+          await this.applyGracePeriod(userObjectId, event, plan, type);
           break;
         }
 
@@ -192,9 +168,7 @@ export class BillingService implements IBillingService {
         const currentUser = await this.userRepository.find({
           _id: userObjectId,
         });
-        const userExpirationMs = currentUser?.subscription?.end
-          ? new Date(currentUser.subscription.end).getTime()
-          : 0;
+        const userExpirationMs = this.getUserExpirationMs(currentUser);
 
         if (userExpirationMs > eventExpirationMs) {
           break;
