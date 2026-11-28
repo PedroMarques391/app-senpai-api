@@ -21,11 +21,7 @@ import type {
   UserRepository,
 } from "@/repositories";
 import type { PaginatedResult, PaginationOptions } from "@/types";
-import {
-  PackModerationHelper,
-  PermissionHelper,
-  UserHelper,
-} from "@/helpers";
+import { PackModerationHelper, PermissionHelper, UserHelper } from "@/helpers";
 import { MongoUtils } from "@/utils";
 import type { ObjectId } from "mongodb";
 import type { UploadService } from "./upload.service";
@@ -94,6 +90,7 @@ export class PackService {
       tags: sanitizedTags,
       user_id: userObjectId,
       publisher,
+      subscription_type: user?.subscription?.plan ?? "FREE",
       stickers_count: stickers.length,
     });
     if (!pack) {

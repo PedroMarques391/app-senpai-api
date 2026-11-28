@@ -40,12 +40,23 @@ export const packModerationActionEnum = z.enum(PACK_MODERATION_ACTIONS, {
 });
 export type PackModerationAction = z.infer<typeof packModerationActionEnum>;
 
+export const PACK_SUBSCRIPTION_TYPES = [
+  "FREE",
+  "VIP_PRO",
+  "VIP_MESTRE",
+] as const;
+export const packSubscriptionTypeEnum = z.enum(PACK_SUBSCRIPTION_TYPES, {
+  message: "Plano de assinatura do pacote inválido.",
+});
+export type PackSubscriptionType = z.infer<typeof packSubscriptionTypeEnum>;
+
 export const stickerPackSchema = z.object({
   _id: z.instanceof(ObjectId),
   user_id: z.instanceof(ObjectId),
   description: z.string().max(100),
   pack_name: z.string().min(3).max(30),
   publisher: z.string().min(2).max(30),
+  subscription_type: packSubscriptionTypeEnum.default("FREE"),
   category: packCategoryEnum.default("other"),
   tags: z.array(z.string().min(2).max(20)).max(10).default([]),
   icon_url: z.url().optional(),
