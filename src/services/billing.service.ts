@@ -58,7 +58,10 @@ export class BillingService implements IBillingService {
       case "CANCELLATION": {
         const isCustomerSupportRefund =
           event.cancel_reason === "CUSTOMER_SUPPORT";
-        const hasExpired = expirationDate.getTime() <= Date.now();
+        const hasExpired = event.grace_period_expiration_at_ms
+          ? new Date(event.grace_period_expiration_at_ms).getTime() <=
+            Date.now()
+          : expirationDate.getTime() <= Date.now();
 
         if (isCustomerSupportRefund || hasExpired) {
           await this.userRepository.update(

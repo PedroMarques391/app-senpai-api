@@ -57,6 +57,7 @@ export interface IRevenueCatEvent {
   period_type?: EventPeriodType;
   cancel_reason?: EventCancelReasons;
   currency?: string;
+  grace_period_expiration_at_ms?: number;
   price?: number;
 }
 
