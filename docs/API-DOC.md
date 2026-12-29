@@ -548,6 +548,27 @@ _(Requer Header `Authorization`)_
     }
     ```
 
+#### `GET /pack/stats`
+
+- **Descrição & Regras de Negócio:**
+  - Endpoint público que retorna **exclusivamente os contadores numéricos** de pacotes e figurinhas criados na plataforma (`total_packs`, `public_packs`, `private_packs` e `total_stickers`).
+  - **Segurança & Privacidade:** O contrato de resposta é validado estritamente via Zod (`packStatsResponseSchema`), garantindo que apenas os 4 números inteiros sejam serializados (sem URLs, nomes, IDs ou dados privados).
+  - **Cache Redis:** Resultado cacheado na chave `pack:stats` (TTL de 5 minutos), com invalidação reativa em criações, edições e exclusões de pacotes e figurinhas.
+- **Headers:** Nenhum (Aberto/Público).
+- **Respostas:**
+  - `200 OK`:
+    ```json
+    {
+      "success": true,
+      "stats": {
+        "total_packs": 120,
+        "public_packs": 85,
+        "private_packs": 35,
+        "total_stickers": 1450
+      }
+    }
+    ```
+
 #### `GET /pack/:id`
 
 - **Descrição:** Retorna o pacote detalhado com **todas** as suas figurinhas vinculadas (com cache Redis de 24h).
