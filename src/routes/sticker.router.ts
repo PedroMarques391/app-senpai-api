@@ -99,6 +99,7 @@ export const stickerRoutes: FastifyPluginAsyncZod = async (app) => {
         cacheService.del(`pack:${request.params.packId}`),
         cacheService.delPattern("pack:list:*"),
         cacheService.del(`pack:user:${request.user._id}`),
+        cacheService.del("pack:stats"),
         profileService.invalidateProfile(request.user._id),
       ]);
 
@@ -177,6 +178,7 @@ export const stickerRoutes: FastifyPluginAsyncZod = async (app) => {
         cacheService.del(`pack:${deletedSticker.pack_id}`),
         cacheService.delPattern("pack:list:*"),
         cacheService.del(`pack:user:${request.user._id}`),
+        cacheService.del("pack:stats"),
         profileService.invalidateProfile(request.user._id),
       ]);
 

@@ -10,6 +10,9 @@ import { ServiceFactory } from "@/factories";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import z from "zod";
 
+const PACK_STATS_CACHE_KEY = "pack:stats";
+const PACK_STATS_CACHE_TTL_SECONDS = 60 * 5;
+
 export const packRoutes: FastifyPluginAsyncZod = async (app) => {
   const packService = ServiceFactory.getPackService();
   const packFavoriteService = ServiceFactory.getPackFavoriteService();
@@ -143,6 +146,7 @@ export const packRoutes: FastifyPluginAsyncZod = async (app) => {
       await Promise.all([
         cacheService.delPattern("pack:list:*"),
         cacheService.del(`pack:user:${request.user._id}`),
+        cacheService.del(PACK_STATS_CACHE_KEY),
         profileService.invalidateProfile(request.user._id),
       ]);
 
@@ -150,6 +154,37 @@ export const packRoutes: FastifyPluginAsyncZod = async (app) => {
         success: true,
         message: "Pacote criado com sucesso",
         pack,
+      });
+    },
+  );
+
+  app.get(
+    "/stats",
+    {
+      schema: {
+        response: {
+          200: z.object({
+            success: z.literal(true),
+            stats: z.object({
+              total_packs: z.number().int().nonnegative(),
+              public_packs: z.number().int().nonnegative(),
+              private_packs: z.number().int().nonnegative(),
+              total_stickers: z.number().int().nonnegative(),
+            }),
+          }),
+        },
+      },
+    },
+    async (_request, reply) => {
+      const stats = await cacheService.getOrSet(
+        PACK_STATS_CACHE_KEY,
+        () => packService.getPacksStats(),
+        PACK_STATS_CACHE_TTL_SECONDS,
+      );
+
+      return reply.status(200).send({
+        success: true,
+        stats,
       });
     },
   );
@@ -198,6 +233,7 @@ export const packRoutes: FastifyPluginAsyncZod = async (app) => {
         cacheService.del(`pack:${request.params.id}`),
         cacheService.delPattern("pack:list:*"),
         cacheService.del(`pack:user:${request.user._id}`),
+        cacheService.del(PACK_STATS_CACHE_KEY),
       ]);
 
       return reply.status(200).send({
@@ -222,6 +258,7 @@ export const packRoutes: FastifyPluginAsyncZod = async (app) => {
         cacheService.delPattern("pack:list:*"),
         cacheService.del(`pack:user:${request.user._id}`),
         cacheService.delPattern("stickers:pack:*"),
+        cacheService.del(PACK_STATS_CACHE_KEY),
         profileService.invalidateProfile(request.user._id),
       ]);
 

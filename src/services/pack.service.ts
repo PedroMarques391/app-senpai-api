@@ -403,4 +403,34 @@ export class PackService {
     const packObjectId = MongoUtils.toObjectId(id, "ID do pacote inválido");
     return this.packRepository.incrementDownloadsCount(packObjectId);
   }
+
+  async getPacksStats(): Promise<{
+    total_packs: number;
+    public_packs: number;
+    private_packs: number;
+    total_stickers: number;
+  }> {
+    const [allPacks, publicPacks, allStickers] = await Promise.all([
+      this.packRepository.findAll(
+        { sort: "recent", order: "desc" },
+        { page: 1, limit: 1 },
+      ),
+      this.packRepository.findAll(
+        { is_public: true, sort: "recent", order: "desc" },
+        { page: 1, limit: 1 },
+      ),
+      this.stickerRepository.findAll({ page: 1, limit: 1 }),
+    ]);
+
+    const totalPacks = allPacks.total;
+    const publicPacksCount = publicPacks.total;
+    const privatePacksCount = Math.max(0, totalPacks - publicPacksCount);
+
+    return {
+      total_packs: totalPacks,
+      public_packs: publicPacksCount,
+      private_packs: privatePacksCount,
+      total_stickers: allStickers.total,
+    };
+  }
 }
