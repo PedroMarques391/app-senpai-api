@@ -5,6 +5,7 @@ import {
   type Sticker,
   type StickerRepository as IStickerRepository,
 } from "@/models";
+import type { PaginationOptions, RepositoryPaginatedResult } from "@/types";
 import type { ObjectId } from "mongodb";
 
 export class StickerRepository implements IStickerRepository {
@@ -12,9 +13,26 @@ export class StickerRepository implements IStickerRepository {
     return MongoInitializer.getDb().collection<Sticker>("stickers");
   }
 
-  async findAll(): Promise<Sticker[]> {
-    const stickers = await this.collection.find().toArray();
-    return stickers;
+  async findAll(
+    pagination?: PaginationOptions,
+  ): Promise<RepositoryPaginatedResult<Sticker>> {
+    let cursor = this.collection.find();
+
+    if (pagination) {
+      cursor = cursor
+        .skip((pagination.page - 1) * pagination.limit)
+        .limit(pagination.limit);
+    }
+
+    const [data, total] = await Promise.all([
+      cursor.toArray(),
+      this.collection.countDocuments(),
+    ]);
+
+    return {
+      data,
+      total,
+    };
   }
 
   async findById(id: ObjectId): Promise<Sticker | null> {

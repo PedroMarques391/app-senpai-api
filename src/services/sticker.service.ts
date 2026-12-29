@@ -107,7 +107,8 @@ export class StickerService {
   }
 
   async findManyStickers(): Promise<Sticker[]> {
-    return this.stickerRepository.findAll();
+    const { data } = await this.stickerRepository.findAll();
+    return data;
   }
 
   async findStickerById(id: string): Promise<Sticker | null> {
